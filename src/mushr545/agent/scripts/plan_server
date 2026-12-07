@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""plan_server: agent_service's planning, run on the team laptop.
+
+Runs on the laptop against the car's ROS master (ROS_MASTER_URI=http://<car>:11311,
+ROS_IP=<laptop ip>), with the same stations file, half and map as car.launch.
+See remote_planner.py for why. Usage: roslaunch agent plan_server.launch half:=west
+
+Like agent_service, the helper starts before rospy.init_node so it can fork safely.
+"""
+import argparse
+import json
+import os
+
+import rospy
+
+from agent_service.planner_helper import PlannerHelper
+from agent_service.remote_planner import encode_reply, layout_fingerprint
+from agent_service.stations import Layout
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", required=True, help="stations file")
+    ap.add_argument("--half", required=True, choices=("west", "east"))
+    ap.add_argument("--map-dir", required=True, help="directory holding the map yaml")
+    a = ap.parse_args(rospy.myargv()[1:])
+    layout = Layout(a.config, a.half, a.map_dir)
+    fp = layout_fingerprint(layout)
+    planner = PlannerHelper(layout)
+    rospy.init_node("plan_server")
+    info = planner.wait_ready()
+    if not info:
+        rospy.logfatal("planning helper didn't start")
+        return
+    from agent import srv
+
+    def handle(req):
+        r = json.loads(req.request)
+        if r.get("fingerprint") != fp:
+            return srv.PlanResponse(json.dumps({"refused": "layout differs (laptop %s, car %s): "
+                                                "check half, map and stations file" % (fp, r.get("fingerprint"))}))
+        try:
+            reply = planner.plan(r["start"], [tuple(g) for g in r["goals"]], r["zones"], r["budget"],
+                                 r["grace_min"], r["lead"], r["over"])
+        except Exception as err:
+            return srv.PlanResponse(json.dumps({"refused": "laptop planner error: %r" % err}))
+        best = {k: (v["status"], round(v.get("plan_s", 0), 1)) for k, v in reply["results"].items()}
+        rospy.loginfo("planned from %s with zones %s: %s", [round(v, 2) for v in r["start"]], r["zones"], best)
+        return srv.PlanResponse(encode_reply(reply))
+
+    rospy.Service("~plan", srv.Plan, handle)
+    rospy.loginfo("plan_server ready: %s half, roadmap built in %.1f s, layout %s", layout.half,
+                  info["build_s"], fp)
+    rospy.on_shutdown(planner.close)
+    rospy.spin()
+    os._exit(0)
+
+
+if __name__ == "__main__":
+    main()

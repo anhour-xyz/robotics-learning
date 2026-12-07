@@ -1,0 +1,84 @@
+<!-- agent_service in the course simulator on small_basement.
+     Runs the course sim unchanged (true pose from fake_localization) and agent_service,
+     which replaces the planner and controller nodes. Nothing outside this package changes.
+     Usage: roslaunch agent sim.launch half:=west [noisy:=true] -->
+<launch>
+  <arg name="half" default="west"/>
+  <!-- Your controller from Assignment 3: mpc, pp (pure pursuit) or pid (pid needs
+       retuning: it left the path on its first sim leg, 2026-12-01). -->
+  <arg name="controller" default="mpc"/>
+  <arg name="noisy" default="false"/>
+  <!-- Deadman off by default in sim. With it on, something must publish sensor_msgs/Joy
+       on /car/teleop/joy with R1 (button 5) held, e.g. tools/fake_joy.py. -->
+  <arg name="require_deadman" default="false"/>
+  <!-- pf:=true runs the students' particle filter instead of fake_localization, as on a
+       car: BeginMission then also publishes /initialpose. -->
+  <arg name="pf" default="false"/>
+  <arg name="lead_in_m" default="1.0"/>
+  <arg name="overshoot_m" default="0.3"/>
+  <arg name="max_pause_s" default="60"/>
+  <arg name="max_link_pause_s" default="30"/>
+  <!-- remote_planning:=true asks plan_server (plan_server.launch, run separately) first. -->
+  <arg name="remote_planning" default="false"/>
+  <!-- The controller floors every speed at min_speed (staff default 0.5), ramps included.
+       0.25 lets a SLOW leg run at 0.25 m/s; it also slows the start and end of every leg. -->
+  <arg name="min_speed" default="0.35"/>   <!-- 0.35 from 2026-11-25 (instructor; 0.25 stalled on the floor), staff default 0.5 -->
+  <arg name="planning_budget_s" default="60"/>   <!-- same as car.launch -->
+  <arg name="start_x" default="$(eval {'west': 11.5, 'east': 50.3}[half])"/>
+  <arg name="start_y" default="$(eval {'west': 9.0, 'east': 11.9}[half])"/>
+  <arg name="start_theta" default="$(eval {'west': 0.0, 'east': 3.1416}[half])"/>
+
+  <!-- Extra simulator noise standing in for a real car: 10% speed and steering-gain
+       bias, a steering trim error, and jitter. Set before the simulator starts. -->
+  <group if="$(arg noisy)">
+    <rosparam ns="/mushr_sim">
+      speed_offset: -0.10
+      speed_noise: 0.05
+      steering_angle_offset: 0.10
+      steering_angle_noise: 0.03
+      theta_offset: 0.0015
+      forward_scale_noise: 0.02
+      side_scale_noise: 0.02
+    </rosparam>
+  </group>
+
+  <include file="$(find ee545)/launch/teleop.launch">
+    <arg name="map" value="$(find agent)/maps/small_basement_v2.yaml"/>
+    <arg name="fake_localization" value="$(eval not pf)"/>
+    <arg name="teleop" value="false"/>
+    <arg name="initial_x" value="$(arg start_x)"/>
+    <arg name="initial_y" value="$(arg start_y)"/>
+    <arg name="initial_theta" value="$(arg start_theta)"/>
+  </include>
+
+  <include if="$(arg pf)" file="$(find localization)/launch/particle_filter_sim.launch">
+    <arg name="initial_x" value="$(arg start_x)"/>
+    <arg name="initial_y" value="$(arg start_y)"/>
+    <arg name="initial_theta" value="$(arg start_theta)"/>
+    <arg name="publish_tf" value="true"/>
+  </include>
+
+  <group ns="car">
+    <node pkg="agent" type="agent_service" name="agent_service" output="screen"
+          args="--config $(find agent)/config/small_basement.yaml --half $(arg half) --map-dir $(find agent)/maps">
+      <!-- The controller, built in process as control_node builds it. -->
+      <param name="type" value="$(arg controller)"/>
+      <param name="min_speed" value="$(arg min_speed)"/>
+      <param name="planning_budget_s" value="$(arg planning_budget_s)"/>
+      <rosparam command="load" file="$(find control)/config/parameters.yaml"/>
+      <rosparam command="load" file="$(find localization)/config/parameters.yaml"/>
+      <param name="tf_prefix" value=""/>
+      <param name="sim" value="true"/>
+      <param name="publish_initialpose" value="$(arg pf)"/>
+      <param name="require_deadman" value="$(arg require_deadman)"/>
+      <param name="max_pause_s" value="$(arg max_pause_s)"/>
+      <param name="lead_in_m" value="$(arg lead_in_m)"/>
+      <param name="overshoot_m" value="$(arg overshoot_m)"/>
+      <param name="max_link_pause_s" value="$(arg max_link_pause_s)"/>
+      <param name="remote_planner" value="$(eval '/car/plan_server/plan' if remote_planning else '')"/>
+      <!-- The car-side log goes next to the run file: runs/<id>.jsonl beside runs/<id>.json. -->
+      <param name="log_dir" value="$(find agent)/runs"/>
+      <param name="particles_topic" value="$(eval '/car/particle_filter/particles' if pf else '')"/>
+    </node>
+  </group>
+</launch>

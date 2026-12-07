@@ -1,0 +1,8 @@
+# Initial obstacle-test settings; verify against the actual car and map.
+mpc:
+  K: 61
+  T: 20
+  distance_lookahead: 1.0
+  min_speed: 0.2
+  finish_threshold: 0.05
+  stop_on_collision: true

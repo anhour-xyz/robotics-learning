@@ -1,0 +1,6 @@
+---
+string[] stations
+string[] zone_names
+string[] zone_descriptions   # same order as zone_names
+float32 default_speed
+float32 speed_cap

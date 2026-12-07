@@ -1,0 +1,66 @@
+<!-- agent_service on a real car, the twin of sim.launch.
+     Start the car's base first, as for the final: roslaunch mushr_base teleop.launch
+     (VESC, mux, joystick, LiDAR, camera). Then: roslaunch agent car.launch half:=west
+     This replaces the map_server, planner and controller windows of
+     final/1_car_launch_ros_session.sh; that script stays as it is. -->
+<launch>
+  <arg name="half" default="west"/>
+  <!-- Your controller from Assignment 3: mpc, pp (pure pursuit) or pid (pid needs
+       retuning: it left the path on its first sim leg, 2026-12-01). -->
+  <arg name="controller" default="mpc"/>
+  <arg name="map" default="small_basement_v2.yaml"/>
+  <!-- v2: the staff map with the north walls redrawn where lockers were removed (2026-11-24). -->
+  <arg name="map_dir" default="$(find agent)/maps"/>
+  <!-- Planning runs on the team laptop (roslaunch agent plan_server.launch there): the
+       detour pose at C takes ~23 s on a course laptop but 77-90 s on the car's Orin (MAXN).
+       If plan_server isn't running, the car plans itself; that needs about 135 s here. -->
+  <arg name="remote_planning" default="true"/>
+  <arg name="planning_budget_s" default="60"/>
+  <arg name="local_planning_budget_s" default="135"/>
+  <!-- The controller floors every speed at min_speed (staff default 0.5), ramps included.
+       0.25 lets a SLOW leg run at 0.25 m/s; it also slows the start and end of every leg. -->
+  <arg name="min_speed" default="0.35"/>   <!-- 0.35 from 2026-11-25 (instructor; 0.25 stalled on the floor), staff default 0.5 -->
+  <arg name="max_pause_s" default="60"/>
+  <arg name="max_link_pause_s" default="30"/>
+
+  <!-- One map file for both the particle filter (through map_server) and agent_service,
+       which reads it directly to plan. -->
+  <node pkg="map_server" type="map_server" name="map_server" args="$(arg map_dir)/$(arg map)"/>
+
+  <!-- The students' particle filter, as the final runs it on cars. -->
+  <include file="$(find localization)/launch/particle_filter_sim.launch">
+    <arg name="use_namespace" value="true"/>
+    <arg name="publish_tf" value="true"/>
+    <arg name="tf_prefix" value="car/"/>
+  </include>
+
+  <group ns="car">
+    <node pkg="agent" type="agent_service" name="agent_service" output="screen"
+          args="--config $(find agent)/config/small_basement.yaml --half $(arg half) --map-dir $(arg map_dir)">
+      <!-- The controller, built in process as control_node builds it (this year only). -->
+      <param name="type" value="$(arg controller)"/>
+      <param name="min_speed" value="$(arg min_speed)"/>
+      <rosparam command="load" file="$(find control)/config/parameters.yaml"/>
+      <rosparam command="load" file="$(find localization)/config/parameters.yaml"/>
+      <param name="tf_prefix" value="car/"/>
+      <param name="sim" value="false"/>
+      <param name="publish_initialpose" value="true"/>
+      <param name="require_deadman" value="true"/>
+      <!-- Unverified until the bench test: the joystick topic and R1's button index. -->
+      <param name="joy_topic" value="teleop/joy"/>
+      <param name="deadman_button" value="5"/>
+      <param name="max_pause_s" value="$(arg max_pause_s)"/>
+      <param name="max_link_pause_s" value="$(arg max_link_pause_s)"/>
+      <param name="planning_budget_s" value="$(arg planning_budget_s)"/>
+      <param name="local_planning_budget_s" value="$(arg local_planning_budget_s)"/>
+      <param name="remote_planner" value="$(eval '/car/plan_server/plan' if remote_planning else '')"/>
+      <param name="lead_in_m" value="1.0"/>
+      <param name="overshoot_m" value="0.3"/>
+      <!-- teleop.launch on the hound stack publishes the camera under a doubled namespace. -->
+      <param name="camera_topic" value="/car/car/camera/color/image_raw"/>
+      <!-- Inside the car's container only /root/catkin_ws is mounted from the host, so logs
+           elsewhere are lost when the container exits. On the car: ~/catkin_ws/agent_logs. -->
+      <param name="log_dir" value="/root/catkin_ws/agent_logs"/>
+    </node>
+  </group>
+</launch>

@@ -1,0 +1,91 @@
+# Stations and zones for the agent final on small_basement. Staff-owned.
+# Two teams run at once, one per half. Each half has stations A-E, so the same
+# printed cards work for both. agent_service loads one half (its `half` param).
+# Draft approved as the working layout on 2026-11-18. Positions come from the map
+# only and are expected to change after floor tests.
+#
+# Coordinates in meters in the map frame, headings in degrees.
+# keep: the region this half may plan in. Everything outside it is painted closed
+#   at startup, after inflation and before the roadmap is built.
+# zones: closed only while the agent has called avoid(zone) and not reopen(zone).
+# blocked_by: go_to skips this stop pose while any listed zone is avoided.
+# no_go (optional): permanent areas the LiDAR can't see (stairs). Painted as walls before
+#   inflation, so the wall buffer applies around them too.
+# lead_in_m (optional): straight run into the pose, overriding the node's lead_in_m (1 m).
+#   A 2 m lead-in at E was tried in sim on 2026-11-18 and wasn't reliable, so none is set.
+# C's poses are named direct (through the passage) and detour, in both halves;
+#   go_to reports the name as `approach`.
+
+map: small_basement_v2.yaml   # in maps/: the basement map with the north walls redrawn (2026-11-24, maps/*_edits.yaml)
+inflation_m: 0.35          # 0.25 until 2026-11-24: on the floor the car ran too close to walls and a pillar
+connection_radius: 10
+num_vertices: 1000
+speed: {default: 0.5, min: 0.35, cap: 1.0}   # window decided by the instructor 2026-11-25 (cap was 0.5 from 2026-11-18); min 0.35 after 0.25 stalled on the floor. The VESC clips near 0.93 m/s
+
+halves:
+  west:
+    keep: {x_max: 28.0}
+    start: A
+    no_go:
+      stairs_east:
+        description: Low stairs along the east end of the center obstacle. The car hit them 2026-11-24.
+        # From the car's side parked along each edge, 2026-11-24: north edge along 28.9 deg through
+        # (20.85, 14.69); front edge along -59.6 deg through (21.76, 14.20); south edge along 209.2 deg
+        # through (22.61, 12.75), meeting the obstacle's SE corner. West corners are inside the
+        # obstacle. No padding: the wall buffer applies around it.
+        shape: {polygon: [[20.32, 14.40], [21.32, 14.95], [22.61, 12.75], [21.74, 12.26]]}
+      card_B:
+        description: The sign card leaning on the west face of the pillar in front of B.
+        # Pillar centre (17.06, 15.11), radius ~0.3 m. Card ~0.45 m wide, base up to ~0.25 m out.
+        shape: {polygon: [[16.52, 14.85], [16.82, 14.85], [16.82, 15.37], [16.52, 15.37]]}
+      corner_south_passage_west:
+        description: Extra buffer at the west corner of the south passage. The car hit it on 2026-11-24 and 2026-11-25 (0.13 m clearance on C to B).
+        # Corner clicked on the live scan 2026-11-28; the map is accurate here. With inflation, paths
+        # keep >= 0.65 m from this point (0.35 m before). Instructor's choice, 0.3 m.
+        shape: {circle: [15.125, 8.722, 0.3]}
+    zones:   # both drawn by the instructor 2026-11-25 (zone editor); each spans its passage wall to wall
+      north_passage:
+        description: The north passage, north of the center obstacle.
+        shape: {polygon: [[15.94, 16.83], [18.21, 13.43], [20.34, 14.69], [18.6, 18.29]]}
+      south_passage:
+        description: The south passage, south of the center obstacle. Station C is inside this passage.
+        shape: {polygon: [[15.2, 9.0], [16.07, 7.27], [13.06, 5.76]]}   # was circle [14.0, 7.9, 1.3]
+    stations:
+      A: {poses: {main: {x: 11.5, y: 9.0, heading_deg: 0}}}    # moved 2026-11-24 from (3.1, 3.6): stairs and doors there
+      B: {poses: {main: {x: 15.1, y: 15.0, heading_deg: 0}}}   # was x 15.8 until 2026-11-24: too close to the pillar ahead (card on it). 14.85 is unreachable (north wall)
+      C:
+        poses:
+          direct: {x: 18.92, y: 9.92, heading_deg: 28, blocked_by: [south_passage]}   # moved 2026-11-25 from (17.8, 9.1)
+          detour: {x: 18.92, y: 9.92, heading_deg: 208}
+      D: {poses: {main: {x: 12.3, y: 12.3, heading_deg: 180}}}  # moved 2026-11-24, mirrors east D
+      E: {poses: {main: {x: 24.0, y: 15.0, heading_deg: 0}}}
+
+  east:
+    keep: {x_min: 32.0}
+    start: A
+    no_go:
+      corner_south_passage_east:
+        description: Extra buffer at the east corner of the south passage, between A and C.
+        # Corner clicked on the live scan 2026-11-28, like the west one: paths keep >= 0.65 m from
+        # this point (0.35 m before). Instructor's choice, 0.3 m.
+        shape: {circle: [46.829, 11.348, 0.3]}
+      stairs_west:
+        description: The stairs at the west end of the obstacle. Their first step is drawn into the map (2026-11-28); this keeps the car off the rest.
+        # Corners clicked in rviz by the instructor 2026-11-28. No padding: the wall buffer applies around it.
+        shape: {polygon: [[39.601, 13.725], [38.625, 14.101], [39.525, 16.754], [40.451, 16.453]]}
+    zones:   # both drawn by the instructor 2026-11-25 (zone editor); each spans its passage wall to wall
+      north_passage:
+        description: The north passage, north of the obstacle.
+        shape: {polygon: [[40.57, 15.7], [42.28, 20.96], [38.34, 21.66]]}
+      south_passage:
+        description: The south passage, south of the obstacle. Station C is inside this passage.
+        shape: {polygon: [[46.69, 11.61], [45.84, 8.92], [49.2, 8.52]]}   # was [[45.8, 8.5], [47.4, 8.5], [47.4, 12.2], [45.8, 12.2]]
+    stations:
+      A: {poses: {main: {x: 50.3, y: 11.9, heading_deg: 180}}}
+      B: {poses: {main: {x: 45.97, y: 17.12, heading_deg: 180}}}   # moved and turned 2026-11-25 from (42.0, 17.6) heading 0
+      C:
+        poses:
+          direct: {x: 42.79, y: 11.75, heading_deg: 158, blocked_by: [south_passage]}   # moved 2026-11-25 from (44.5, 11.06)
+          detour: {x: 42.79, y: 11.75, heading_deg: 338}
+      D: {poses: {main: {x: 49.0, y: 15.6, heading_deg: 0}}}
+      E: {poses: {main: {x: 36.5, y: 16.0, heading_deg: 180}}}   # turned 2026-11-25, was heading 0

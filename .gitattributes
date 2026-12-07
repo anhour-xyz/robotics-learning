@@ -1,0 +1,4 @@
+src/mushr545/localization/images/video.mp4 filter=lfs diff=lfs merge=lfs -text
+src/mushr545/planning/writeup/images/staight_move.mp4 filter=lfs diff=lfs merge=lfs -text
+src/mushr545/planning/writeup/images/turn_move.mp4 filter=lfs diff=lfs merge=lfs -text
+src/mushr545/control/writeup/recordings/pid_run.bag filter=lfs diff=lfs merge=lfs -text

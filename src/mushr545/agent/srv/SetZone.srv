@@ -1,0 +1,6 @@
+string zone
+bool avoided
+---
+bool ok
+string detail
+string[] active

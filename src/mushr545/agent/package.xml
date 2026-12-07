@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>agent</name>
+  <version>0.1.0</version>
+  <description>EE 545 agent final: the agent loop (Python module agent) and the car-side service that plans and drives legs (module agent_service), with their messages.</description>
+  <maintainer email="ee545-staff@uw.edu">EE 545 staff</maintainer>
+  <license>BSD</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <build_depend>message_generation</build_depend>
+  <build_depend>sensor_msgs</build_depend>
+  <exec_depend>message_runtime</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>rospy</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>ackermann_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>control</exec_depend>
+  <exec_depend>planning</exec_depend>
+  <exec_depend>localization</exec_depend>
+  <exec_depend>ee545</exec_depend>
+</package>
