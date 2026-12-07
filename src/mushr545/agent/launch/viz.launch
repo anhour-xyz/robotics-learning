@@ -1,0 +1,15 @@
+<!-- rviz for the agent final, on the team laptop. Shows the map, LiDAR scan, particle filter
+     pose and particles, the planned and driven paths, the controller's reference point, and the
+     layout: stations with their stop poses, zones (red while avoided), no-go areas, and the
+     region the planner keeps the car out of (walls + buffer + no-go, shaded).
+     Set ROS_MASTER_URI / ROS_IP for the car first, then:
+       roslaunch agent viz.launch half:=west
+     The layout comes from this laptop's config/small_basement.yaml, the same file plan_server uses. -->
+<launch>
+  <arg name="half" default="west"/>
+  <arg name="rviz" default="true"/>
+  <node pkg="agent" type="layout_markers.py" name="layout_markers" output="screen">
+    <param name="half" value="$(arg half)"/>
+  </node>
+  <node if="$(arg rviz)" pkg="rviz" type="rviz" name="agent_rviz" args="-d $(find agent)/config/agent.rviz"/>
+</launch>

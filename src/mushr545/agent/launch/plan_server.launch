@@ -1,0 +1,13 @@
+<!-- agent_service's planner, run on the team laptop because the car plans ~4x slower.
+     Run on the laptop, connected to the car's ROS master as in the lab guide:
+       export ROS_MASTER_URI=http://<car ip>:11311 ROS_IP=<laptop ip>
+       roslaunch agent plan_server.launch half:=west
+     Use the same half and map as car.launch. agent_service checks that both sides built
+     the same layout, and plans on the car (slowly) if this node isn't running. -->
+<launch>
+  <arg name="half" default="west"/>
+  <group ns="car">
+    <node pkg="agent" type="plan_server" name="plan_server" output="screen"
+          args="--config $(find agent)/config/small_basement.yaml --half $(arg half) --map-dir $(find agent)/maps"/>
+  </group>
+</launch>

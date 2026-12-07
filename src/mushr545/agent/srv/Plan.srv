@@ -1,0 +1,6 @@
+# Internal: agent_service on the car asks plan_server on the team laptop for a plan.
+# Not part of the CarWorld interface. Both strings are JSON, the same dicts that
+# PlannerHelper.plan takes and returns (paths as lists), plus a layout fingerprint.
+string request
+---
+string response

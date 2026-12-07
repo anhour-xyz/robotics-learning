@@ -1,0 +1,5 @@
+string mission_id
+string start_station
+---
+bool ok
+string detail

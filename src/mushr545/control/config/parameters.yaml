@@ -1,0 +1,15 @@
+pid:
+  kp: 1.1
+  # kp:3.
+  kd: 1.0
+  distance_lookahead: 0.2
+  finish_threshold: 0.05
+
+pp:
+  distance_lookahead: 0.3
+  finish_threshold: 0.05
+
+mpc:
+  K: 61
+  T: 3
+  finish_threshold: 0.05

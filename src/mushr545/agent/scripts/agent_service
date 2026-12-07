@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Entry point for the agent_service node.
+
+The planning helper is started before rospy.init_node, while this process still has
+one thread, so it can fork planning children safely. Settings that the helper needs
+come from the command line for that reason; everything else is a ROS parameter.
+"""
+import argparse
+import os
+
+import rospy
+
+from agent_service.planner_helper import PlannerHelper
+from agent_service.stations import Layout
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", required=True, help="stations file")
+    ap.add_argument("--half", required=True, choices=("west", "east"))
+    ap.add_argument("--map-dir", required=True, help="directory holding the map yaml")
+    a = ap.parse_args(rospy.myargv()[1:])
+    layout = Layout(a.config, a.half, a.map_dir)
+    planner = PlannerHelper(layout)
+    rospy.init_node("agent_service", disable_signals=False)
+    info = planner.wait_ready()
+    if not info:
+        rospy.logfatal("planning helper didn't start")
+        return
+    rospy.loginfo("roadmap built in %.1f s", info["build_s"])
+    from agent_service.service import AgentService
+    remote = rospy.get_param("~remote_planner", "")
+    if remote:
+        from agent_service.remote_planner import RemotePlanner, layout_fingerprint
+        fp = layout_fingerprint(layout)
+        rospy.loginfo("planning on the laptop through %s (layout %s), on the car if it's not there", remote, fp)
+        node = AgentService(layout, RemotePlanner(planner, remote, fp,
+                                                  rospy.get_param("~local_planning_budget_s", 135.0)))
+    else:
+        node = AgentService(layout, planner)
+
+    def shutdown():
+        node.ctrl.shutdown()
+        planner.close()
+    rospy.on_shutdown(shutdown)
+    rospy.spin()
+    os._exit(0)  # the controller's threads aren't daemons
+
+
+if __name__ == "__main__":
+    main()

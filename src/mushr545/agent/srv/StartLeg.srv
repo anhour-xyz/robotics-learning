@@ -1,0 +1,7 @@
+string leg_id
+string station
+float32 speed
+---
+bool accepted
+string reason        # busy, not_ready, or a short reason
+float32 speed_applied

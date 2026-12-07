@@ -1,0 +1,8 @@
+<launch>
+    <!-- Start this recorder before sending the path; stop with Ctrl-C. -->
+    <arg name="type" />
+    <arg name="output_dir" default="$(find control)/writeup/recordings" />
+    <node pkg="rosbag" type="record" name="$(anon controller_recorder)"
+          output="screen"
+          args="--lz4 -o $(arg output_dir)/$(arg type)_complete --regex '^/(map|map_metadata|tf|tf_static|((car/)?(pf|particle_filter))/(inferred_pose|particles)|(car/)?scan|car/controller/(path/poses|real_path/poses|rollouts))$'" />
+</launch>
